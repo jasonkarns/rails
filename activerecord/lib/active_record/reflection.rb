@@ -354,7 +354,7 @@ module ActiveRecord
 
         def derive_foreign_key
           if belongs_to?
-            "#{name}_id"
+            name.foreign_key
           elsif options[:as]
             "#{options[:as]}_id"
           else
