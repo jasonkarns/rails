@@ -146,13 +146,16 @@ module ActiveSupport
       event.finish!
       event.payload.merge!(payload)
 
+      publish(name, event)
+    end
+
+    def publish(name, event) # :nodoc:
       method = name.split(".").first
       send(method, event)
     end
 
     def publish_event(event) # :nodoc:
-      method = event.name.split(".").first
-      send(method, event)
+      publish(event.name, event)
     end
 
     private
