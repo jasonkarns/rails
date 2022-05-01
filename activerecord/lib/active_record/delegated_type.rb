@@ -214,41 +214,53 @@ module ActiveRecord
     end
 
     private
+      def generated_delegated_type_methods
+        @generated_delegated_type_methods ||= Module.new.tap { |mod|
+          const_set(:GeneratedDelegatedTypeMethods, mod)
+          private_constant :GeneratedDelegatedTypeMethods
+          include mod
+        }
+      end
+
       def define_delegated_type_methods(role, types:, options:)
         primary_key = options[:primary_key] || "id"
         role_type = options[:foreign_type] || "#{role}_type"
-        role_id   = options[:foreign_key] || "#{role}_id"
+        role_id = options[:foreign_key] || "#{role}_id"
 
-        define_method "#{role}_class" do
-          self.class.polymorphic_class_for public_send(role_type)
-        end
+        generated_delegated_type_methods.class_eval <<-CODE, __FILE__, __LINE__ + 1
+          def #{role}_class
+            self.class.polymorphic_class_for #{role_type}
+          end
 
-        define_method "#{role}_name" do
-          public_send("#{role}_class").polymorphic_name.inquiry
-        end
+          def #{role}_name
+            #{role}_class.polymorphic_name.inquiry
+          end
 
-        define_method "build_#{role}" do |*params|
-          public_send("#{role}=", public_send("#{role}_class").new(*params))
-        end
+          def build_#{role}(*params)
+            #{role} = #{role}_class.new(*params)
+          end
+        CODE
 
         types.each do |type|
           scope_name = type.tableize.tr("/", "_")
-          singular   = scope_name.singularize
-          query      = "#{singular}?"
+          singular = scope_name.singularize
+          query = "#{singular}?"
 
           scope scope_name, -> { where(role_type => type) }
 
-          define_method query do
-            public_send(role_type) == type
-          end
+          generated_delegated_type_methods.class_eval <<-CODE, __FILE__, __LINE__ + 1
+            def #{query}
+              #{role_type} == "#{type}"
+            end
 
-          define_method singular do
-            public_send(role) if public_send(query)
-          end
+            def #{singular}
+              #{role} if #{query}
+            end
 
-          define_method "#{singular}_#{primary_key}" do
-            public_send(role_id) if public_send(query)
-          end
+            def #{singular}_#{primary_key}
+              #{role_id} if #{query}
+            end
+          CODE
         end
       end
   end
