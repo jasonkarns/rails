@@ -220,11 +220,11 @@ module ActiveRecord
         role_id   = options[:foreign_key] || "#{role}_id"
 
         define_method "#{role}_class" do
-          public_send(role_type).constantize
+          self.class.polymorphic_class_for public_send(role_type)
         end
 
         define_method "#{role}_name" do
-          public_send("#{role}_class").model_name.singular.inquiry
+          public_send("#{role}_class").polymorphic_name.inquiry
         end
 
         define_method "build_#{role}" do |*params|
