@@ -177,6 +177,66 @@ module Rails
       )
     end
 
+    # Returns a message encryptor factory (ActiveSupport::MessageEncryptors). This
+    # factory can be used as a central point to configure and create message
+    # encryptors (ActiveSupport::MessageEncryptor) for your application.
+    #
+    # By default, message encryptors created by this factory will generate
+    # messages using the default ActiveSupport::MessageEncryptor options. You can
+    # override these options with a combination of
+    # ActiveSupport::MessageEncryptors#clear_rotations and
+    # ActiveSupport::MessageEncryptors#rotate. However, this must be done prior
+    # to building any message encryptor instances. For example, in a
+    # +before_initialize+ block:
+    #
+    #   # Use 'aes-256-gcm' cipher and make the resulting message url-safe
+    #   config.before_initialize do |app|
+    #     app.message_encryptors.clear_rotations
+    #     app.message_encryptors.rotate(cipher: 'aes-256-gcm', url_safe: true)
+    #   end
+    #
+    # Message encryptors created by this factory will always use a secret derived
+    # from #secret_key_base when generating messages. +clear_rotations+ will not
+    # affect this behavior. However, older +secret_key_base+ values can be
+    # rotated for verifying messages:
+    #
+    #   # Fall back to old `secret_key_base` when decrypting messages
+    #   config.before_initialize do |app|
+    #     app.message_encryptors.rotate(secret_key_base: "old secret_key_base")
+    #   end
+    #
+    def message_encryptors
+      @message_encryptors ||=
+        ActiveSupport::MessageEncryptors.new do |salt, secret_length:, secret_key_base: self.secret_key_base|
+          key_generator(secret_key_base).generate_key(salt, secret_length)
+        end.rotate_defaults
+    end
+
+    # Returns a message encryptor object.
+    #
+    # This encryptor can be used to encrypt and decrypt messages in the application.
+    #
+    # It is recommended not to use the same encryptor for different things, so you can get different
+    # encryptors passing the +encryptor_name+ argument.
+    #
+# TODO    # For instance, +ActiveStorage::Blob.signed_id_verifier+ is implemented using this feature, which assures that
+    # the IDs strings haven't been tampered with and are safe to use in a finder.
+    #
+    # See the ActiveSupport::MessageEncryptor documentation for more information.
+    #
+    # ==== Parameters
+    #
+    # * +encryptor_name+ - the name of the message encryptor.
+    #
+    # ==== Examples
+    #
+    #     message = Rails.application.message_encryptor('my_purpose').encrypt_and_sign('plaintext data to encrypt')
+    #     Rails.application.message_encryptor('my_purpose').decrypt_and_verify(message)
+    #     # => 'plaintext data to encrypt'
+    def message_encryptor(encryptor_name)
+      message_encryptors[encryptor_name]
+    end
+
     # Returns a message verifier factory (ActiveSupport::MessageVerifiers). This
     # factory can be used as a central point to configure and create message
     # verifiers (ActiveSupport::MessageVerifier) for your application.
